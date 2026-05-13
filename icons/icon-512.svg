@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#1a1820"/>
+  <rect width="192" height="192" rx="40" fill="url(#grad)" opacity="0.3"/>
+  <defs>
+    <radialGradient id="grad" cx="30%" cy="20%" r="80%">
+      <stop offset="0%" stop-color="#c9a96e" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#0f0e11" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Card stack -->
+  <rect x="44" y="68" width="110" height="72" rx="10" fill="#2a2733" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+  <rect x="38" y="62" width="110" height="72" rx="10" fill="#211f28" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+  <rect x="32" y="56" width="110" height="72" rx="10" fill="#1a1820" stroke="rgba(201,169,110,0.35)" stroke-width="1.5"/>
+  <!-- R letter -->
+  <text x="87" y="107" font-family="Georgia, serif" font-size="38" font-weight="600" fill="#c9a96e" text-anchor="middle">R</text>
+  <!-- dot accent -->
+  <circle cx="140" cy="58" r="6" fill="#c9a96e" opacity="0.8"/>
+</svg>

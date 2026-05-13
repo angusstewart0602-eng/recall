@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Recall — Spaced Repetition Flashcards</title>
+
+<!-- PWA Meta -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f0e11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recall">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0e11;
+    --surface: #1a1820;
+    --surface2: #211f28;
+    --surface3: #2a2733;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0ecf8;
+    --text2: #a09ab8;
+    --text3: #5e5878;
+    --accent: #c9a96e;
+    --accent2: #e8c992;
+    --red: #e05c5c;
+    --red-bg: rgba(224,92,92,0.12);
+    --red-border: rgba(224,92,92,0.3);
+    --red-dark: #f09090;
+    --amber: #d4913a;
+    --amber-bg: rgba(212,145,58,0.12);
+    --amber-border: rgba(212,145,58,0.3);
+    --amber-dark: #f0b870;
+    --green: #5aaa7a;
+    --green-bg: rgba(90,170,122,0.12);
+    --green-border: rgba(90,170,122,0.3);
+    --green-dark: #88ccaa;
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 8px 40px rgba(0,0,0,0.5);
+    --shadow-sm: 0 2px 12px rgba(0,0,0,0.3);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    line-height: 1.6;
+    overflow-x: hidden;
+    /* iOS safe area */
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  body::before {
+    content: '';
+    position: fixed; top: -40%; left: -20%;
+    width: 60%; height: 60%;
+    background: radial-gradient(ellipse, rgba(201,169,110,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; bottom: -30%; right: -10%;
+    width: 50%; height: 50%;
+    background: radial-gradient(ellipse, rgba(90,170,122,0.04) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .app-shell {
+    position: relative; z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 40px 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo { display: flex; align-items: baseline; gap: 10px; }
+  .logo-name { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--text); letter-spacing: -0.5px; }
+  .logo-tag { font-size: 12px; color: var(--accent); font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid rgba(201,169,110,0.3); padding: 2px 8px; border-radius: 99px; }
+
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .header-stats { display: flex; gap: 20px; align-items: center; }
+  .hstat { text-align: right; }
+  .hstat-num { font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--text); }
+  .hstat-lbl { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .hstat-div { width: 1px; height: 32px; background: var(--border2); }
+
+  /* Bell button */
+  .notif-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%; border: 1px solid var(--border2);
+    background: var(--surface); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; color: var(--text3); flex-shrink: 0;
+  }
+  .notif-btn:hover { border-color: rgba(201,169,110,0.3); color: var(--accent); background: var(--surface2); }
+  .notif-btn.active { border-color: rgba(201,169,110,0.4); color: var(--accent); background: rgba(201,169,110,0.08); }
+  .notif-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Notification banner */
+  .notif-banner {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid rgba(201,169,110,0.2);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.3s ease both;
+  }
+  .notif-banner.show { display: block; }
+  .notif-banner-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .notif-banner-title svg { width: 15px; height: 15px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .notif-banner-body { font-size: 13px; color: var(--text2); margin-bottom: 14px; line-height: 1.5; }
+  .notif-banner-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .notif-time-label { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .notif-time-input {
+    background: var(--surface3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 7px 12px;
+    font-family: var(--font-body); font-size: 13px; color: var(--text);
+    transition: border-color 0.2s; width: 110px;
+  }
+  .notif-time-input:focus { outline: none; border-color: rgba(201,169,110,0.4); }
+
+  /* Deck bar */
+  .deck-bar {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px; flex-wrap: wrap;
+    animation: fadeDown 0.6s 0.05s ease both;
+  }
+  .deck-bar-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text3); font-weight: 500; flex-shrink: 0; }
+  .deck-pills { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; align-items: center; }
+
+  .deck-pill { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; transition: border-color 0.2s; cursor: default; }
+  .deck-pill:hover { border-color: var(--border2); }
+  .deck-pill.active { border-color: rgba(201,169,110,0.4); background: var(--surface2); }
+  .deck-pill-name { padding: 5px 12px; font-size: 13px; color: var(--text2); cursor: pointer; transition: color 0.2s; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .deck-pill.active .deck-pill-name { color: var(--accent); font-weight: 500; }
+  .deck-pill-name:hover { color: var(--text); }
+  .deck-pill-edit { padding: 5px 8px 5px 0; background: none; border: none; cursor: pointer; color: var(--text3); display: flex; align-items: center; transition: color 0.2s; }
+  .deck-pill-edit:hover { color: var(--text2); }
+  .deck-pill-edit svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .deck-add-btn { display: flex; align-items: center; gap: 5px; padding: 5px 12px; background: transparent; border: 1px dashed var(--border2); border-radius: 99px; color: var(--text3); font-family: var(--font-body); font-size: 12px; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .deck-add-btn:hover { color: var(--accent); border-color: rgba(201,169,110,0.3); }
+  .deck-add-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+
+  nav {
+    display: flex; gap: 4px;
+    background: var(--surface); padding: 5px;
+    border-radius: var(--radius); border: 1px solid var(--border);
+    margin-bottom: 36px;
+    animation: fadeDown 0.6s 0.1s ease both;
+  }
+  .nav-btn { flex: 1; padding: 9px 16px; border-radius: 10px; border: none; background: transparent; color: var(--text2); font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .nav-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn:hover { color: var(--text); background: var(--surface2); }
+  .nav-btn.active { background: var(--surface3); color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,0.4); }
+
+  .screen { display: none; animation: fadeUp 0.4s ease both; }
+  .screen.active { display: block; }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  /* Study */
+  .session-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .session-title { font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--text); }
+  .session-meta { font-size: 13px; color: var(--text3); }
+
+  .progress-track { height: 3px; background: var(--border); border-radius: 99px; margin-bottom: 36px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+  .card-stage { perspective: 1200px; margin-bottom: 28px; }
+  .flashcard { width: 100%; min-height: 260px; position: relative; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4,0,0.2,1); cursor: pointer; border-radius: var(--radius); }
+  .flashcard.flipped { transform: rotateY(180deg); }
+
+  .card-face { position: absolute; inset: 0; min-height: 260px; border-radius: var(--radius); backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 52px; text-align: center; border: 1px solid var(--border2); }
+  .card-face.front { background: var(--surface); }
+  .card-face.front::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: radial-gradient(ellipse at 30% 20%, rgba(201,169,110,0.05) 0%, transparent 60%); pointer-events: none; }
+  .card-face.back { transform: rotateY(180deg); background: var(--surface2); }
+  .card-face.back::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: radial-gradient(ellipse at 70% 80%, rgba(90,170,122,0.05) 0%, transparent 60%); pointer-events: none; }
+
+  .card-eyebrow { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text3); margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .card-eyebrow::before, .card-eyebrow::after { content: ''; width: 24px; height: 1px; background: var(--border2); }
+  .card-q { font-family: var(--font-display); font-size: 22px; font-weight: 400; color: var(--text); line-height: 1.45; max-width: 520px; }
+  .card-a { font-size: 17px; color: var(--text); line-height: 1.65; font-weight: 300; max-width: 520px; }
+  .card-hint { position: absolute; bottom: 20px; font-size: 11px; color: var(--text3); letter-spacing: 0.06em; display: flex; align-items: center; gap: 5px; }
+  .card-hint svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .card-grade-badge { position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; }
+
+  .grade-section { display: none; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 36px; }
+  .grade-section.visible { display: flex; }
+  .grade-prompt { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); }
+  .grade-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+
+  .grade-btn { padding: 16px 12px; border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; font-family: var(--font-body); font-weight: 500; font-size: 14px; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; overflow: hidden; }
+  .grade-btn::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.2s; }
+  .grade-btn:hover::before { opacity: 1; }
+  .grade-btn:active { transform: scale(0.97); }
+  .grade-btn.red { background: var(--red-bg); border-color: var(--red-border); color: var(--red-dark); }
+  .grade-btn.red::before { background: rgba(224,92,92,0.08); }
+  .grade-btn.amber { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-dark); }
+  .grade-btn.amber::before { background: rgba(212,145,58,0.08); }
+  .grade-btn.green { background: var(--green-bg); border-color: var(--green-border); color: var(--green-dark); }
+  .grade-btn.green::before { background: rgba(90,170,122,0.08); }
+  .grade-btn-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-bottom: 2px; }
+  .grade-btn.red .grade-btn-icon { background: rgba(224,92,92,0.2); }
+  .grade-btn.amber .grade-btn-icon { background: rgba(212,145,58,0.2); }
+  .grade-btn.green .grade-btn-icon { background: rgba(90,170,122,0.2); }
+  .grade-btn-label { font-size: 13px; font-weight: 500; }
+  .grade-btn-sub { font-size: 11px; opacity: 0.65; font-weight: 400; }
+
+  .tally-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+  .tally { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; transition: border-color 0.2s; }
+  .tally:hover { border-color: var(--border2); }
+  .tally-num { font-family: var(--font-display); font-size: 28px; font-weight: 500; line-height: 1; margin-bottom: 6px; }
+  .tally.red .tally-num { color: var(--red); }
+  .tally.amber .tally-num { color: var(--amber); }
+  .tally.green .tally-num { color: var(--green); }
+  .tally-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
+  .tally-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* Empty / done states */
+  .empty-state { text-align: center; padding: 80px 24px; }
+  .empty-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
+  .empty-icon svg { width: 24px; height: 24px; stroke: var(--text3); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-title { font-family: var(--font-display); font-size: 20px; color: var(--text); margin-bottom: 8px; font-weight: 500; }
+  .empty-body { color: var(--text2); font-size: 14px; max-width: 340px; margin: 0 auto 24px; }
+
+  .done-state { text-align: center; padding: 60px 24px 40px; }
+  .done-ring { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--green-border); background: var(--green-bg); display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; animation: pulse 2s ease infinite; }
+  .done-ring svg { width: 28px; height: 28px; stroke: var(--green); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .done-title { font-family: var(--font-display); font-size: 26px; font-weight: 500; color: var(--text); margin-bottom: 8px; }
+  .done-body { color: var(--text2); font-size: 14px; margin-bottom: 36px; }
+
+  /* Manage */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .section-title { font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--text); }
+  .card-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+
+  .card-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: flex-start; gap: 14px; transition: border-color 0.2s, background 0.2s; }
+  .card-item:hover { border-color: var(--border2); background: var(--surface2); }
+  .card-item-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 7px; }
+  .card-item.red .card-item-dot { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .card-item.amber .card-item-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .card-item.green .card-item-dot { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .card-item.ungraded .card-item-dot { background: var(--text3); }
+  .card-item-body { flex: 1; min-width: 0; }
+  .card-item-q { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .card-item-a { font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .card-item-due { font-size: 11px; margin-top: 6px; font-weight: 500; letter-spacing: 0.04em; }
+  .due-today { color: var(--red); }
+  .due-soon { color: var(--amber); }
+  .due-later { color: var(--green); }
+  .card-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .icon-btn { background: none; border: none; cursor: pointer; color: var(--text3); padding: 5px; border-radius: 6px; transition: all 0.2s; display: flex; align-items: center; }
+  .icon-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn.edit:hover { color: var(--accent); background: rgba(201,169,110,0.1); }
+  .icon-btn.del:hover { color: var(--red); background: var(--red-bg); }
+
+  .card-item-edit { background: var(--surface2); border: 1px solid rgba(201,169,110,0.25); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+  .card-item-edit textarea { width: 100%; background: var(--surface3); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 12px; font-family: var(--font-body); font-size: 13px; color: var(--text); resize: vertical; min-height: 56px; line-height: 1.5; transition: border-color 0.2s; }
+  .card-item-edit textarea:focus { outline: none; border-color: rgba(201,169,110,0.4); }
+  .card-item-edit textarea::placeholder { color: var(--text3); }
+  .edit-actions { display: flex; gap: 8px; }
+
+  /* Add card */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 8px; font-weight: 500; }
+  textarea { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 14px 16px; font-family: var(--font-body); font-size: 14px; color: var(--text); resize: vertical; min-height: 72px; transition: border-color 0.2s; line-height: 1.6; }
+  textarea:focus { outline: none; border-color: rgba(201,169,110,0.4); background: var(--surface2); }
+  textarea::placeholder { color: var(--text3); }
+
+  .deck-select-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .deck-select-label { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; }
+  .deck-select { background: transparent; border: none; color: var(--accent); font-family: var(--font-body); font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; padding: 0; }
+  .deck-select:focus { outline: none; }
+  .deck-select option { background: var(--surface3); color: var(--text); }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .btn-primary { padding: 10px 20px; background: var(--accent); color: #1a1408; border: none; border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 7px; }
+  .btn-primary svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary { padding: 10px 20px; background: transparent; color: var(--text2); border: 1px solid var(--border2); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 13px; font-weight: 400; cursor: pointer; transition: all 0.2s; }
+  .btn-secondary:hover { background: var(--surface2); color: var(--text); }
+
+  .btn-ghost { padding: 8px 14px; background: transparent; color: var(--text3); border: none; border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .btn-ghost:hover { color: var(--text2); background: var(--surface2); }
+
+  .legend-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 28px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 28px; width: 100%; max-width: 400px; box-shadow: var(--shadow); transform: translateY(20px) scale(0.97); transition: transform 0.25s ease; }
+  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+  .modal-title { font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--text); margin-bottom: 18px; }
+  .modal input { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; font-family: var(--font-body); font-size: 14px; color: var(--text); transition: border-color 0.2s; }
+  .modal input:focus { outline: none; border-color: rgba(201,169,110,0.4); background: var(--surface3); }
+  .modal input::placeholder { color: var(--text3); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 18px; justify-content: flex-end; }
+  .modal-actions .btn-danger { padding: 10px 16px; background: var(--red-bg); color: var(--red-dark); border: 1px solid var(--red-border); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .modal-actions .btn-danger:hover { background: rgba(224,92,92,0.2); }
+
+  /* Toast */
+  .toast { position: fixed; bottom: calc(32px + var(--safe-bottom)); left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface3); color: var(--text); border: 1px solid var(--border2); padding: 10px 22px; border-radius: 99px; font-size: 13px; font-weight: 500; opacity: 0; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); pointer-events: none; z-index: 100; white-space: nowrap; box-shadow: var(--shadow-sm); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Install prompt */
+  .install-banner { display: none; position: fixed; bottom: calc(16px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid rgba(201,169,110,0.25); border-radius: var(--radius); padding: 14px 18px; max-width: 340px; width: calc(100% - 48px); box-shadow: var(--shadow); z-index: 90; animation: fadeUp 0.4s ease both; }
+  .install-banner.show { display: flex; align-items: center; gap: 12px; }
+  .install-banner-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--surface3); border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .install-banner-icon svg { width: 20px; height: 20px; stroke: var(--accent); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .install-banner-text { flex: 1; }
+  .install-banner-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .install-banner-sub { font-size: 12px; color: var(--text3); }
+  .install-banner-btns { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .install-banner-btns .btn-primary { padding: 7px 14px; font-size: 12px; }
+  .install-banner-btns .btn-ghost { padding: 5px 8px; font-size: 12px; color: var(--text3); }
+
+  @media (max-width: 520px) {
+    .app-shell { padding: 0 16px 80px; }
+    header { padding: 24px 0 20px; margin-bottom: 16px; }
+    .logo-name { font-size: 22px; }
+    .header-stats { display: none; }
+    .card-face { padding: 36px 28px; }
+    .card-q { font-size: 18px; }
+    .grade-buttons { grid-template-columns: 1fr; }
+    nav { margin-bottom: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <header>
+    <div class="logo">
+      <span class="logo-name">Recall</span>
+      <span class="logo-tag">Spaced Rep</span>
+    </div>
+    <div class="header-right">
+      <div class="header-stats" id="header-stats"></div>
+      <button class="notif-btn" id="notif-btn" onclick="toggleNotifBanner()" title="Reminder settings">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification settings panel -->
+  <div class="notif-banner" id="notif-banner">
+    <div class="notif-banner-title">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      Daily revision reminders
+    </div>
+    <div class="notif-banner-body" id="notif-banner-body">Get a reminder each day to review your due cards.</div>
+    <div class="notif-banner-row">
+      <span class="notif-time-label">Remind me at</span>
+      <input type="time" class="notif-time-input" id="notif-time" value="09:00">
+      <button class="btn-primary" id="notif-enable-btn" onclick="handleNotifAction()">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        Enable
+      </button>
+      <button class="btn-ghost" onclick="toggleNotifBanner()">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Deck switcher -->
+  <div class="deck-bar" id="deck-bar">
+    <span class="deck-bar-label">Deck</span>
+    <div class="deck-pills" id="deck-pills"></div>
+    <button class="deck-add-btn" onclick="openNewDeckModal()">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      New deck
+    </button>
+  </div>
+
+  <nav>
+    <button class="nav-btn active" onclick="showTab('study')" id="nav-study">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      Study
+    </button>
+    <button class="nav-btn" onclick="showTab('manage')" id="nav-manage">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/></svg>
+      Cards
+    </button>
+    <button class="nav-btn" onclick="showTab('add')" id="nav-add">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Card
+    </button>
+  </nav>
+
+  <div id="tab-study" class="screen active"></div>
+  <div id="tab-manage" class="screen"></div>
+
+  <div id="tab-add" class="screen">
+    <p class="section-title">New flashcard</p>
+    <div class="deck-select-row">
+      <span class="deck-select-label">Adding to</span>
+      <select class="deck-select" id="add-deck-select"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Question</label>
+      <textarea id="new-q" placeholder="What do you want to remember?" rows="2"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Answer</label>
+      <textarea id="new-a" placeholder="The answer or explanation…" rows="3"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="addCard()">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add card
+      </button>
+      <button class="btn-secondary" onclick="importSample()">Load sample deck</button>
+    </div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Red — shown every day</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Yellow — every 3 days</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Green — every 6 days</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Install prompt (Android/desktop Chrome) -->
+<div class="install-banner" id="install-banner">
+  <div class="install-banner-icon">
+    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  </div>
+  <div class="install-banner-text">
+    <div class="install-banner-title">Install Recall</div>
+    <div class="install-banner-sub">Add to home screen for offline access</div>
+  </div>
+  <div class="install-banner-btns">
+    <button class="btn-primary" onclick="triggerInstall()">Install</button>
+    <button class="btn-ghost" onclick="dismissInstall()">Later</button>
+  </div>
+</div>
+
+<!-- Deck modal -->
+<div class="modal-overlay" id="deck-modal">
+  <div class="modal">
+    <p class="modal-title" id="deck-modal-title">New deck</p>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Deck name</label>
+      <input type="text" id="deck-modal-input" placeholder="e.g. Biology, Spanish, History…" maxlength="40">
+    </div>
+    <div class="modal-actions" id="deck-modal-actions">
+      <button class="btn-ghost" onclick="closeDeckModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveDeckModal()">Create</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+const SAMPLE_CARDS = [
+  {q:"What is the capital of France?",a:"Paris — the capital and largest city of France.",grade:null,nextDue:null,lastGraded:null},
+  {q:"What does DNA stand for?",a:"Deoxyribonucleic acid — the molecule that carries genetic information.",grade:null,nextDue:null,lastGraded:null},
+  {q:"What is Newton's Second Law?",a:"F = ma — force equals mass times acceleration.",grade:null,nextDue:null,lastGraded:null},
+  {q:"What year did World War II end?",a:"1945 — in Europe on 8 May and in the Pacific on 2 September.",grade:null,nextDue:null,lastGraded:null},
+  {q:"What is photosynthesis?",a:"The process by which plants convert sunlight, water, and CO₂ into oxygen and energy.",grade:null,nextDue:null,lastGraded:null},
+  {q:"What is the Pythagorean theorem?",a:"a² + b² = c² — relates the three sides of a right-angled triangle.",grade:null,nextDue:null,lastGraded:null},
+];
+
+const INTERVALS = {red:0, amber:3, green:6};
+
+function genId() { return Math.random().toString(36).slice(2,10); }
+function today() { const d=new Date(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
+function nextDueDate(g) { return today()+(INTERVALS[g]*86400000); }
+function isDue(c) { if(!c.grade||c.nextDue==null)return true; return today()>=c.nextDue; }
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('recall_v2');
+    if (raw) {
+      const data = JSON.parse(raw);
+      decks = data.decks || [];
+      activeDeckId = data.activeDeckId || (decks[0]&&decks[0].id) || null;
+    }
+  } catch(e) {}
+  if (!decks.length) {
+    try {
+      const old = localStorage.getItem('recall_cards');
+      if (old) {
+        const oldCards = JSON.parse(old);
+        if (oldCards && oldCards.length) {
+          const id = genId();
+          decks = [{ id, name: 'My Deck', cards: oldCards }];
+          activeDeckId = id;
+          saveAll();
+          localStorage.removeItem('recall_cards');
+          return;
+        }
+      }
+    } catch(e) {}
+    const id = genId();
+    decks = [{ id, name: 'General', cards: [] }];
+    activeDeckId = id;
+    saveAll();
+  }
+}
+
+function saveAll() {
+  try { localStorage.setItem('recall_v2', JSON.stringify({decks, activeDeckId})); } catch(e) {}
+}
+
+let decks = [], activeDeckId = null;
+loadData();
+
+function activeDeck() { return decks.find(d=>d.id===activeDeckId) || decks[0] || {id:'',name:'',cards:[]}; }
+function cards() { return activeDeck().cards; }
+
+let queue=[], qIdx=0, flipped=false;
+
+function buildQueue() {
+  const due = cards().filter(isDue);
+  if(!due.length) return [];
+  const shuffle = a=>[...a].sort(()=>Math.random()-0.5);
+  return [...shuffle(due.filter(c=>!c.grade||c.grade==='red')), ...shuffle(due.filter(c=>c.grade==='amber')), ...shuffle(due.filter(c=>c.grade==='green'))];
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gradeColor(g){ if(g==='red')return'var(--red)'; if(g==='amber')return'var(--amber)'; if(g==='green')return'var(--green)'; return'transparent'; }
+
+function dueLabelFor(c){
+  if(!c.grade||c.nextDue==null) return {text:'Not yet graded',cls:'due-today'};
+  const diff=Math.round((c.nextDue-today())/86400000);
+  if(diff<=0) return {text:'Due today',cls:'due-today'};
+  if(diff===1) return {text:'Due tomorrow',cls:'due-soon'};
+  return {text:`Due in ${diff} days`,cls:'due-later'};
+}
+
+function updateHeaderStats() {
+  const c = cards(), total = c.length, due = c.filter(isDue).length;
+  document.getElementById('header-stats').innerHTML=`
+    <div class="hstat"><div class="hstat-num">${total}</div><div class="hstat-lbl">Total</div></div>
+    <div class="hstat-div"></div>
+    <div class="hstat"><div class="hstat-num">${due}</div><div class="hstat-lbl">Due today</div></div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// SERVICE WORKER & PWA
+// ─────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      console.log('SW registered:', reg.scope);
+    }).catch(err => console.log('SW failed:', err));
+  });
+}
+
+// Install prompt (Chrome/Android)
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const dismissed = localStorage.getItem('recall_install_dismissed');
+  if (!dismissed) {
+    setTimeout(() => document.getElementById('install-banner').classList.add('show'), 2000);
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('show');
+  deferredPrompt = null;
+  showToast('Recall installed!');
+});
+
+function triggerInstall() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(r => {
+    if (r.outcome === 'accepted') showToast('Installing Recall…');
+    deferredPrompt = null;
+    document.getElementById('install-banner').classList.remove('show');
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('show');
+  localStorage.setItem('recall_install_dismissed', '1');
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────
+let notifScheduleTimer = null;
+
+function getNotifState() {
+  try { return JSON.parse(localStorage.getItem('recall_notif') || 'null'); } catch(e) { return null; }
+}
+function saveNotifState(state) {
+  try { localStorage.setItem('recall_notif', JSON.stringify(state)); } catch(e) {}
+}
+
+function toggleNotifBanner() {
+  const banner = document.getElementById('notif-banner');
+  banner.classList.toggle('show');
+  if (banner.classList.contains('show')) updateNotifUI();
+}
+
+function updateNotifUI() {
+  const state = getNotifState();
+  const btn = document.getElementById('notif-enable-btn');
+  const body = document.getElementById('notif-banner-body');
+  const bell = document.getElementById('notif-btn');
+
+  if (Notification.permission === 'denied') {
+    body.textContent = 'Notifications are blocked. Please enable them in your browser settings, then reload.';
+    btn.textContent = 'Blocked';
+    btn.disabled = true;
+    bell.classList.remove('active');
+    return;
+  }
+
+  if (state && state.enabled && Notification.permission === 'granted') {
+    body.textContent = `Reminders are on — you'll be notified daily at ${state.time}.`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Turn off`;
+    bell.classList.add('active');
+    if (state.time) document.getElementById('notif-time').value = state.time;
+  } else {
+    body.textContent = 'Get a daily reminder to review your due cards.';
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><polyline points="20 6 9 17 4 12"/></svg> Enable`;
+    btn.disabled = false;
+    bell.classList.remove('active');
+  }
+}
+
+async function handleNotifAction() {
+  const state = getNotifState();
+  if (state && state.enabled && Notification.permission === 'granted') {
+    // Turn off
+    clearTimeout(notifScheduleTimer);
+    saveNotifState({ enabled: false });
+    showToast('Reminders turned off');
+    updateNotifUI();
+    return;
+  }
+
+  // Request permission
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    permission = await Notification.requestPermission();
+  }
+
+  if (permission !== 'granted') {
+    showToast('Permission denied — check browser settings');
+    updateNotifUI();
+    return;
+  }
+
+  const time = document.getElementById('notif-time').value || '09:00';
+  saveNotifState({ enabled: true, time });
+  scheduleNextNotification();
+  showToast(`Reminders set for ${time} daily`);
+  updateNotifUI();
+}
+
+function scheduleNextNotification() {
+  clearTimeout(notifScheduleTimer);
+  const state = getNotifState();
+  if (!state || !state.enabled || Notification.permission !== 'granted') return;
+
+  const [h, m] = (state.time || '09:00').split(':').map(Number);
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+
+  const ms = next.getTime() - now.getTime();
+
+  notifScheduleTimer = setTimeout(() => {
+    fireLocalNotification();
+    // Re-schedule for the next day
+    setTimeout(scheduleNextNotification, 5000);
+  }, ms);
+
+  console.log(`Recall: next reminder in ${Math.round(ms/60000)} minutes`);
+}
+
+function fireLocalNotification() {
+  // Count due cards across all decks
+  let totalDue = 0;
+  decks.forEach(d => { totalDue += d.cards.filter(isDue).length; });
+  if (totalDue === 0) return; // Nothing due — skip
+
+  const title = 'Time to review — Recall';
+  const body = totalDue === 1
+    ? 'You have 1 card due for review.'
+    : `You have ${totalDue} cards due for review.`;
+
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.ready.then(reg => {
+      reg.showNotification(title, {
+        body,
+        icon: './icons/icon-192.png',
+        badge: './icons/icon-192.png',
+        tag: 'recall-reminder',
+        renotify: true,
+      });
+    });
+  } else {
+    new Notification(title, { body, icon: './icons/icon-192.png' });
+  }
+}
+
+// Re-schedule on visibility change (catches day rollovers)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) scheduleNextNotification();
+});
+
+// ─────────────────────────────────────────────
+// DECK BAR
+// ─────────────────────────────────────────────
+function renderDeckBar() {
+  const pills = document.getElementById('deck-pills');
+  pills.innerHTML = decks.map(d=>`
+    <div class="deck-pill${d.id===activeDeckId?' active':''}" id="dpill-${d.id}">
+      <span class="deck-pill-name" onclick="switchDeck('${d.id}')" title="${esc(d.name)}">${esc(d.name)}</span>
+      <button class="deck-pill-edit" onclick="openEditDeckModal('${d.id}')" title="Rename or delete">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      </button>
+    </div>
+  `).join('');
+
+  const sel = document.getElementById('add-deck-select');
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = decks.map(d=>`<option value="${d.id}"${d.id===activeDeckId?' selected':''}>${esc(d.name)}</option>`).join('');
+    if (prev && decks.find(d=>d.id===prev)) sel.value = prev;
+  }
+}
+
+function switchDeck(id) {
+  activeDeckId = id; queue=[]; qIdx=0; flipped=false;
+  saveAll(); renderDeckBar(); updateHeaderStats();
+  const active = document.querySelector('.screen.active');
+  if (active) {
+    const t = active.id.replace('tab-','');
+    if (t==='study') renderStudy();
+    else if (t==='manage') renderManage();
+  }
+}
+
+// ─────────────────────────────────────────────
+// DECK MODAL
+// ─────────────────────────────────────────────
+let deckModalMode = 'new', deckModalEditId = null;
+
+function openNewDeckModal() {
+  deckModalMode = 'new'; deckModalEditId = null;
+  document.getElementById('deck-modal-title').textContent = 'New deck';
+  document.getElementById('deck-modal-input').value = '';
+  document.getElementById('deck-modal-actions').innerHTML = `
+    <button class="btn-ghost" onclick="closeDeckModal()">Cancel</button>
+    <button class="btn-primary" onclick="saveDeckModal()">Create</button>
+  `;
+  document.getElementById('deck-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('deck-modal-input').focus(),120);
+}
+
+function openEditDeckModal(id) {
+  const deck = decks.find(d=>d.id===id);
+  if (!deck) return;
+  deckModalMode = 'edit'; deckModalEditId = id;
+  document.getElementById('deck-modal-title').textContent = 'Edit deck';
+  document.getElementById('deck-modal-input').value = deck.name;
+  document.getElementById('deck-modal-actions').innerHTML = `
+    ${decks.length>1?`<button class="btn-danger" onclick="deleteDeckModal()">Delete deck</button>`:''}
+    <button class="btn-ghost" onclick="closeDeckModal()">Cancel</button>
+    <button class="btn-primary" onclick="saveDeckModal()">Save</button>
+  `;
+  document.getElementById('deck-modal').classList.add('open');
+  setTimeout(()=>{const inp=document.getElementById('deck-modal-input');inp.focus();inp.select();},120);
+}
+
+function closeDeckModal() { document.getElementById('deck-modal').classList.remove('open'); }
+
+function saveDeckModal() {
+  const name = document.getElementById('deck-modal-input').value.trim();
+  if (!name) { showToast('Please enter a deck name'); return; }
+  if (deckModalMode === 'new') {
+    const id = genId();
+    decks.push({ id, name, cards: [] });
+    activeDeckId = id; queue=[]; qIdx=0;
+    saveAll(); renderDeckBar(); updateHeaderStats();
+    showToast(`Deck "${name}" created`);
+    showTab('add');
+  } else {
+    const deck = decks.find(d=>d.id===deckModalEditId);
+    if (deck) { deck.name = name; saveAll(); renderDeckBar(); showToast('Deck renamed'); }
+  }
+  closeDeckModal();
+}
+
+function deleteDeckModal() {
+  if (decks.length <= 1) { showToast("Can't delete the last deck"); return; }
+  const deck = decks.find(d=>d.id===deckModalEditId);
+  if (!deck) return;
+  if (!confirm(`Delete deck "${deck.name}" and all its cards?`)) return;
+  decks = decks.filter(d=>d.id!==deckModalEditId);
+  if (activeDeckId === deckModalEditId) activeDeckId = decks[0].id;
+  queue=[]; qIdx=0; saveAll(); renderDeckBar(); updateHeaderStats();
+  showToast('Deck deleted'); closeDeckModal(); showTab('study');
+}
+
+document.getElementById('deck-modal').addEventListener('click', function(e){ if(e.target===this) closeDeckModal(); });
+document.getElementById('deck-modal-input').addEventListener('keydown', function(e){ if(e.key==='Enter') saveDeckModal(); if(e.key==='Escape') closeDeckModal(); });
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function showTab(t) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  document.getElementById('nav-'+t).classList.add('active');
+  if(t==='study') renderStudy();
+  if(t==='manage') renderManage();
+  if(t==='add') renderAddDeckSelect();
+  updateHeaderStats();
+}
+
+function renderAddDeckSelect() {
+  const sel = document.getElementById('add-deck-select');
+  if (!sel) return;
+  sel.innerHTML = decks.map(d=>`<option value="${d.id}"${d.id===activeDeckId?' selected':''}>${esc(d.name)}</option>`).join('');
+}
+
+// ─────────────────────────────────────────────
+// STUDY
+// ─────────────────────────────────────────────
+function renderStudy() {
+  const el = document.getElementById('tab-study');
+  updateHeaderStats();
+  const c = cards();
+
+  if (!c.length) {
+    el.innerHTML=`<div class="empty-state">
+      <div class="empty-icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <p class="empty-title">No cards yet</p>
+      <p class="empty-body">Add cards to this deck or load the sample deck to begin studying.</p>
+      <button class="btn-primary" onclick="showTab('add')" style="margin:0 auto">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add a card
+      </button>
+    </div>`;
+    return;
+  }
+
+  if (!queue.length || qIdx >= queue.length) { queue=buildQueue(); qIdx=0; }
+
+  if (!queue.length) {
+    const nxt = c.filter(x=>x.nextDue).map(x=>x.nextDue);
+    const near = nxt.length ? Math.min(...nxt) : null;
+    const days = near ? Math.round((near-today())/86400000) : null;
+    const rc=c.filter(x=>x.grade==='red').length, ac=c.filter(x=>x.grade==='amber').length, gc=c.filter(x=>x.grade==='green').length;
+    el.innerHTML=`<div class="done-state">
+      <div class="done-ring"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+      <p class="done-title">All done for today</p>
+      <p class="done-body">${days?`Your next cards are due in ${days} day${days===1?'':'s'}.`:'Great work — no cards currently scheduled.'}</p>
+    </div>
+    <div class="tally-row">
+      <div class="tally red"><div class="tally-num">${rc}</div><div class="tally-label">Unknown</div><div class="tally-sub">Daily</div></div>
+      <div class="tally amber"><div class="tally-num">${ac}</div><div class="tally-label">Learning</div><div class="tally-sub">Every 3 days</div></div>
+      <div class="tally green"><div class="tally-num">${gc}</div><div class="tally-label">Confident</div><div class="tally-sub">Every 6 days</div></div>
+    </div>`;
+    return;
+  }
+
+  const card=queue[qIdx];
+  const pct=Math.round(qIdx/Math.max(queue.length,1)*100);
+  const rc=c.filter(x=>x.grade==='red').length, ac=c.filter(x=>x.grade==='amber').length, gc=c.filter(x=>x.grade==='green').length;
+
+  el.innerHTML=`
+    <div class="session-header">
+      <span class="session-title">${esc(activeDeck().name)}</span>
+      <span class="session-meta">${qIdx+1} of ${queue.length}</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="card-stage">
+      <div class="flashcard" id="the-card" onclick="flipCard()">
+        <div class="card-face front">
+          ${card.grade?`<div class="card-grade-badge" style="background:${gradeColor(card.grade)}"></div>`:''}
+          <span class="card-eyebrow">Question</span>
+          <p class="card-q">${esc(card.q)}</p>
+          <span class="card-hint">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Tap to reveal
+          </span>
+        </div>
+        <div class="card-face back">
+          <span class="card-eyebrow">Answer</span>
+          <p class="card-a">${esc(card.a)}</p>
+        </div>
+      </div>
+    </div>
+    <div class="grade-section" id="grade-section">
+      <span class="grade-prompt">How well did you know this?</span>
+      <div class="grade-buttons">
+        <button class="grade-btn red" onclick="grade('red')"><div class="grade-btn-icon">✕</div><span class="grade-btn-label">Don't know</span><span class="grade-btn-sub">Show daily</span></button>
+        <button class="grade-btn amber" onclick="grade('amber')"><div class="grade-btn-icon">~</div><span class="grade-btn-label">Getting there</span><span class="grade-btn-sub">Every 3 days</span></button>
+        <button class="grade-btn green" onclick="grade('green')"><div class="grade-btn-icon">✓</div><span class="grade-btn-label">Confident</span><span class="grade-btn-sub">Every 6 days</span></button>
+      </div>
+    </div>
+    <div class="tally-row">
+      <div class="tally red"><div class="tally-num">${rc}</div><div class="tally-label">Unknown</div></div>
+      <div class="tally amber"><div class="tally-num">${ac}</div><div class="tally-label">Learning</div></div>
+      <div class="tally green"><div class="tally-num">${gc}</div><div class="tally-label">Confident</div></div>
+    </div>
+  `;
+  flipped = false;
+}
+
+function flipCard() {
+  const c=document.getElementById('the-card'); if(!c) return;
+  flipped=!flipped; c.classList.toggle('flipped',flipped);
+  if(flipped) document.getElementById('grade-section').classList.add('visible');
+}
+
+function grade(color) {
+  if(!flipped){showToast('Flip the card first');return;}
+  const card=queue[qIdx], deck=activeDeck();
+  const ci=deck.cards.findIndex(c=>c.q===card.q&&c.a===card.a);
+  if(ci!==-1){deck.cards[ci].grade=color;deck.cards[ci].lastGraded=today();deck.cards[ci].nextDue=nextDueDate(color);}
+  saveAll(); qIdx++; flipped=false; renderStudy();
+}
+
+// ─────────────────────────────────────────────
+// MANAGE
+// ─────────────────────────────────────────────
+let editingCardIdx = null;
+
+function renderManage() {
+  const el = document.getElementById('tab-manage');
+  const c = cards();
+  if (!c.length) {
+    el.innerHTML=`<div class="empty-state">
+      <div class="empty-icon"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/></svg></div>
+      <p class="empty-title">No cards yet</p>
+      <p class="empty-body">Head to Add Card to build this deck.</p>
+    </div>`;
+    return;
+  }
+  const order=['red','amber','green',null];
+  const sorted=[...c].sort((a,b)=>order.indexOf(a.grade)-order.indexOf(b.grade));
+  el.innerHTML=`
+    <div class="section-header"><p class="section-title">${c.length} card${c.length!==1?'s':''} — ${esc(activeDeck().name)}</p></div>
+    <div class="card-list" id="card-list">
+      ${sorted.map(card=>{
+        const orig=c.indexOf(card), dl=dueLabelFor(card);
+        return `<div class="card-item ${card.grade||'ungraded'}" id="citem-${orig}">
+          <div class="card-item-dot"></div>
+          <div class="card-item-body">
+            <div class="card-item-q">${esc(card.q)}</div>
+            <div class="card-item-a">${esc(card.a)}</div>
+            <div class="card-item-due ${dl.cls}">${dl.text}</div>
+          </div>
+          <div class="card-item-actions">
+            <button class="icon-btn edit" onclick="startEdit(${orig})" title="Edit card">
+              <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="icon-btn del" onclick="deleteCard(${orig})" title="Delete card">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            </button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <button class="btn-secondary" onclick="resetGrades()">Reset all grades</button>
+  `;
+  editingCardIdx = null;
+}
+
+function startEdit(idx) {
+  if (editingCardIdx !== null) cancelEdit();
+  editingCardIdx = idx;
+  const card = cards()[idx];
+  const item = document.getElementById('citem-'+idx);
+  if (!item) return;
+  item.outerHTML = `
+    <div class="card-item-edit" id="cedit-${idx}">
+      <div class="form-group" style="margin-bottom:0"><label class="form-label">Question</label><textarea id="edit-q-${idx}" rows="2">${esc(card.q)}</textarea></div>
+      <div class="form-group" style="margin-bottom:0"><label class="form-label">Answer</label><textarea id="edit-a-${idx}" rows="3">${esc(card.a)}</textarea></div>
+      <div class="edit-actions">
+        <button class="btn-primary" onclick="saveEdit(${idx})">Save</button>
+        <button class="btn-ghost" onclick="cancelEdit()">Cancel</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('edit-q-'+idx).focus();
+}
+
+function saveEdit(idx) {
+  const q=document.getElementById('edit-q-'+idx).value.trim(), a=document.getElementById('edit-a-'+idx).value.trim();
+  if(!q||!a){showToast('Both fields are required');return;}
+  activeDeck().cards[idx].q=q; activeDeck().cards[idx].a=a;
+  saveAll(); queue=[]; showToast('Card updated'); renderManage();
+}
+
+function cancelEdit() { editingCardIdx=null; renderManage(); }
+
+function deleteCard(i) {
+  if(!confirm('Delete this card?')) return;
+  activeDeck().cards.splice(i,1); saveAll(); queue=[]; renderManage(); updateHeaderStats();
+}
+
+function resetGrades() {
+  if(!confirm('Reset all grades in this deck?')) return;
+  cards().forEach(c=>{c.grade=null;c.nextDue=null;c.lastGraded=null;});
+  saveAll(); queue=[]; showToast('Grades reset'); renderManage();
+}
+
+// ─────────────────────────────────────────────
+// ADD CARD
+// ─────────────────────────────────────────────
+function addCard() {
+  const q=document.getElementById('new-q').value.trim(), a=document.getElementById('new-a').value.trim();
+  if(!q||!a){showToast('Please fill in both fields');return;}
+  const sel=document.getElementById('add-deck-select');
+  const targetId=sel?sel.value:activeDeckId;
+  const deck=decks.find(d=>d.id===targetId)||activeDeck();
+  deck.cards.push({q,a,grade:null,nextDue:null,lastGraded:null});
+  saveAll(); queue=[];
+  document.getElementById('new-q').value=''; document.getElementById('new-a').value='';
+  showToast(`Card added to "${deck.name}"`); updateHeaderStats();
+}
+
+function importSample() {
+  const sel=document.getElementById('add-deck-select');
+  const targetId=sel?sel.value:activeDeckId;
+  const deck=decks.find(d=>d.id===targetId)||activeDeck();
+  deck.cards=SAMPLE_CARDS.map(c=>({...c}));
+  if(targetId!==activeDeckId){activeDeckId=targetId;}
+  saveAll(); queue=[]; showToast('Sample deck loaded'); showTab('study');
+}
+
+// ─────────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────────
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+renderDeckBar();
+updateHeaderStats();
+showTab('study');
+scheduleNextNotification();
+updateNotifUI();
+</script>
+</body>
+</html>
